@@ -149,9 +149,10 @@ partial class VisualTreeService
                     }
                     if (request.KeyboardData.Any() && element is IInputElement inputElement)
                     {
-                        if (Keyboard.Focus(inputElement) != element)
+                        var focusedElement = Keyboard.Focus(inputElement);
+                        if (focusedElement != element)
                         {
-                            reply.ErrorMessages.Add($"Failed to move focus to element {element}");
+                            reply.ErrorMessages.Add($"Failed to move focus to element {element}. Focus was moved to {focusedElement}.");
                             return;
                         }
                     }
