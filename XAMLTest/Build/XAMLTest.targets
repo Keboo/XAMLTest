@@ -5,6 +5,11 @@
     <XamlTestExtraOutputs Include="$(MSBuildThisFileDirectory)*.json" />
   </ItemGroup>
 
+  <Target Name="WarnIfXamlTestUseWpfIsDisabled" BeforeTargets="PrepareForBuild"
+          Condition="'$(UseWPF)' != 'true' And '$(DesignTimeBuild)' != 'true'">
+    <Warning Code="XAMLTEST002" Text="WPF support is not enabled for this XAMLTest project. Set &lt;UseWPF&gt;true&lt;/UseWPF&gt; in your project file." />
+  </Target>
+
   <Target Name="CopyXamlTestExtraOutputs" AfterTargets="AfterBuild">
     <Copy SourceFiles="@(XamlTestExtraOutputs)" 
           DestinationFolder="$(TargetDir)" 
