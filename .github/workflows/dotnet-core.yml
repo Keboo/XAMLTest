@@ -68,6 +68,19 @@ jobs:
     - name: Minimize all windows
       run: (New-Object -ComObject "Shell.Application").minimizeall()
 
+    # windows-11-arm opens the first-run privacy window (WWAHost) at sign-in, which covers the UI test windows
+    # PR: https://github.com/actions/runner-images/pull/15364
+    # Issue: https://github.com/actions/runner-images/issues/14069
+    - name: Close first-run windows
+      if: ${{ matrix.arch == 'arm64' }}
+      shell: pwsh
+      run: |
+        Get-Process | Where-Object { $_.ProcessName -in @('WWAHost', 'CloudExperienceHostBroker') -or $_.MainWindowTitle -match 'privacy' } |
+          ForEach-Object { Write-Output "Closing $($_.ProcessName) ($($_.Id))"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Seconds 2
+        Get-Process -Name StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+
     - name: Test
       run: dotnet test --no-build --verbosity normal --configuration ${{ env.configuration }} --blame-crash --blame-crash-collect-always --blame-hang --blame-hang-timeout 5m
       
