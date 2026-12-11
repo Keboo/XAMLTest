@@ -28,7 +28,15 @@ jobs:
     permissions:
       id-token: write
 
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+          - os: windows-11-arm
+            arch: arm64
 
     steps:
     - name: Checkout
@@ -49,7 +57,7 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: 10.x
+        dotnet-version: 11.x
         
     - name: Install dependencies 
       run: dotnet restore
@@ -60,8 +68,8 @@ jobs:
     - name: Minimize all windows
       run: (New-Object -ComObject "Shell.Application").minimizeall()
 
-    - name: Test net10.0
-      run: dotnet test --framework net10.0-windows --no-build --verbosity normal --configuration ${{ env.configuration }} --blame-crash --blame-crash-collect-always --blame-hang --blame-hang-timeout 5m
+    - name: Test
+      run: dotnet test --no-build --verbosity normal --configuration ${{ env.configuration }} --blame-crash --blame-crash-collect-always --blame-hang --blame-hang-timeout 5m
       
     - name: Test Logs
       if: ${{ always() }}
@@ -94,7 +102,7 @@ jobs:
         name: NuGet
         path: ${{ github.workspace }}\XAMLTest\bin\${{ env.configuration }}\XAMLTest.${{ env.nugetVersion }}*nupkg
 
-    - name: NuGet login (OIDC → temporary API key)
+    - name: NuGet login
       if: ${{ github.event_name != 'pull_request' }}
       uses: NuGet/login@v1
       id: login
