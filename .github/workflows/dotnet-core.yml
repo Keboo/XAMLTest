@@ -86,21 +86,21 @@ jobs:
       if: ${{ always() }}
       uses: actions/upload-artifact@v7
       with:
-        name: Test Logs
+        name: Test Logs - ${{ matrix.os }}
         path: ${{ github.workspace }}\XAMLTest.Tests\bin\${{ env.configuration }}\**\*.log
 
     - name: Upload Crash Dumps
       if: ${{ always() }}
       uses: actions/upload-artifact@v7
       with:
-        name: Crash Dumps
+        name: Crash Dumps - ${{ matrix.os }}
         path: ${{ github.workspace }}\XAMLTest.Tests\TestResults\**\*.dmp
 
     - name: Upload Screenshots
       if: ${{ always() }}
       uses: actions/upload-artifact@v7
       with:
-        name: Test Images
+        name: Test Images - ${{ matrix.os }}
         path: ${{ github.workspace }}\XAMLTest.Tests\bin\${{ env.configuration }}\**\Screenshots
 
     - name: Pack

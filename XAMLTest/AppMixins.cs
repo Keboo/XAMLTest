@@ -46,7 +46,7 @@ xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml"">
               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
               xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
               {string.Join(Environment.NewLine, additionalXmlNamespaces
-              .Select(x =>
+              .Select(static x =>
               {
                   return x.StartsWith("xmlns") ? x : $"xmlns:{x}";
               }))}
@@ -56,6 +56,7 @@ xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml"">
               Title="{title}"
               Background="{background}"
               WindowStartupLocation="{startupLocation}"
+              Topmost="True"
               {windowAttributes}>
             {xamlContent}
             </Window>
