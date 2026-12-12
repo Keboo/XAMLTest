@@ -34,6 +34,7 @@
 
   <PropertyGroup>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);IncludeExeInPackage</TargetsForTfmSpecificContentInPackage>
+    <XamlTestAppHostDirectory Condition="'$(XamlTestAppHostDirectory)' == ''">$(MSBuildProjectDirectory)\bin\$(Configuration)\apphosts</XamlTestAppHostDirectory>
   </PropertyGroup>
 
   <ItemGroup>
@@ -53,10 +54,29 @@
     <None Include="..\XAMLTest.Generator\bin\$(Configuration)\netstandard2.0\*.dll" Pack="True" PackagePath="analyzers\dotnet\cs\" />
   </ItemGroup>
 
+  <Target Name="StageAppHost" AfterTargets="AfterBuild" Condition="'$(TargetFramework)' != '' And '$(UseAppHost)' == 'true'">
+    <Copy SourceFiles="$(TargetDir)$(TargetName).exe"
+          DestinationFolder="$(XamlTestAppHostDirectory)\$(TargetFramework)\$(AppHostRuntimeIdentifier)"
+          SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="$(XamlTestAppHostDirectory)\$(TargetFramework)\$(AppHostRuntimeIdentifier)\$(TargetName).exe" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="IncludeExeInPackage">
     <ItemGroup>
-      <TfmSpecificPackageFile Include="$(TargetDir)$(TargetName).exe">
-        <PackagePath>build\$(TargetFramework)</PackagePath>
+      <_XamlTestAppHost Include="$(XamlTestAppHostDirectory)\$(TargetFramework)\win-x64\$(TargetName).exe">
+        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+      </_XamlTestAppHost>
+      <_XamlTestAppHost Include="$(XamlTestAppHostDirectory)\$(TargetFramework)\win-arm64\$(TargetName).exe">
+        <RuntimeIdentifier>win-arm64</RuntimeIdentifier>
+      </_XamlTestAppHost>
+    </ItemGroup>
+    <Error Condition="!Exists('%(_XamlTestAppHost.Identity)')"
+           Text="Missing app host '%(_XamlTestAppHost.Identity)'. Build both win-x64 and win-arm64 app hosts before packing." />
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(_XamlTestAppHost)">
+        <PackagePath>build\$(TargetFramework)\%(_XamlTestAppHost.RuntimeIdentifier)</PackagePath>
       </TfmSpecificPackageFile>
       <TfmSpecificPackageFile Include="$(TargetDir)$(TargetName).runtimeconfig.json">
         <PackagePath>build\$(TargetFramework)</PackagePath>
