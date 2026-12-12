@@ -1,7 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <XamlTestExtraOutputs Include="$(MSBuildThisFileDirectory)*.exe" />
     <XamlTestExtraOutputs Include="$(MSBuildThisFileDirectory)*.json" />
   </ItemGroup>
 
@@ -11,6 +10,15 @@
   </Target>
 
   <Target Name="CopyXamlTestExtraOutputs" AfterTargets="AfterBuild">
+    <PropertyGroup>
+      <_XamlTestRuntimeIdentifier>$(RuntimeIdentifier)</_XamlTestRuntimeIdentifier>
+      <_XamlTestRuntimeIdentifier Condition="'$(_XamlTestRuntimeIdentifier)' == '' And '$(PlatformTarget)' == 'ARM64'">win-arm64</_XamlTestRuntimeIdentifier>
+      <_XamlTestRuntimeIdentifier Condition="'$(_XamlTestRuntimeIdentifier)' == '' And '$(PlatformTarget)' == 'x64'">win-x64</_XamlTestRuntimeIdentifier>
+      <_XamlTestRuntimeIdentifier Condition="'$(_XamlTestRuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</_XamlTestRuntimeIdentifier>
+    </PropertyGroup>
+    <ItemGroup>
+      <XamlTestExtraOutputs Include="$(MSBuildThisFileDirectory)$(_XamlTestRuntimeIdentifier)\XAMLTest.exe" />
+    </ItemGroup>
     <Copy SourceFiles="@(XamlTestExtraOutputs)" 
           DestinationFolder="$(TargetDir)" 
           SkipUnchangedFiles="true"  />

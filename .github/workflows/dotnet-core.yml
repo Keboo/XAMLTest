@@ -23,34 +23,39 @@ env:
 
 jobs:
   build:
-    # Required for Trusted Publishing: allows GitHub to issue OIDC tokens for this job
-    # This enables secure, keyless authentication with NuGet.org
-    permissions:
-      id-token: write
-
+    name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    outputs:
+      buildVersion: ${{ steps.version.outputs.buildVersion }}
+      nugetVersion: ${{ steps.version.outputs.nugetVersion }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
+            rid: win-x64
           - os: windows-11-arm
+            rid: win-arm64
 
     steps:
     - name: Checkout
       uses: actions/checkout@v7
     
     - name: Set Version
+      id: version
       run: |
         if ("${{ github.ref }}".startsWith("refs/tags/v")) {
           $tagVersion = "${{ github.ref }}".substring(11)
-          echo "buildVersion=$tagVersion.${{ github.run_number }}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          echo "nugetVersion=$tagVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $buildVersion = "$tagVersion.${{ github.run_number }}"
+          $nugetVersion = $tagVersion
           echo "preRelease=false" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         } else {
-          echo "buildVersion=${{ env.baseVersion }}.${{ github.run_number }}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          echo "nugetVersion=${{ env.baseVersion }}-ci${{ github.run_number }}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $buildVersion = "${{ env.baseVersion }}.${{ github.run_number }}"
+          $nugetVersion = "${{ env.baseVersion }}-ci${{ github.run_number }}"
         }
+        "buildVersion=$buildVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        "buildVersion=$buildVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+        "nugetVersion=$nugetVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
     
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
@@ -103,25 +108,79 @@ jobs:
         name: Test Images - ${{ matrix.os }}
         path: ${{ github.workspace }}\XAMLTest.Tests\bin\${{ env.configuration }}\**\Screenshots
 
+    - name: Upload App Host
+      uses: actions/upload-artifact@v7
+      with:
+        name: apphost-${{ matrix.rid }}
+        path: ${{ github.workspace }}\XAMLTest\bin\${{ env.configuration }}\apphosts\
+        if-no-files-found: error
+
+    - name: Upload Managed Build Outputs
+      if: ${{ matrix.rid == 'win-x64' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: managed-build
+        path: |
+          ${{ github.workspace }}\XAMLTest\bin\${{ env.configuration }}\
+          ${{ github.workspace }}\XAMLTest.Generator\bin\${{ env.configuration }}\
+        if-no-files-found: error
+
+  package:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: build
+    runs-on: windows-latest
+    # Required for NuGet Trusted Publishing.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      buildVersion: ${{ needs.build.outputs.buildVersion }}
+      nugetVersion: ${{ needs.build.outputs.nugetVersion }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 11.x
+
+    - name: Install dependencies
+      run: dotnet restore XAMLTest\XAMLTest.csproj
+
+    - name: Download Managed Build Outputs
+      uses: actions/download-artifact@v8
+      with:
+        name: managed-build
+        path: ${{ github.workspace }}
+
+    - name: Download App Hosts
+      uses: actions/download-artifact@v8
+      with:
+        pattern: apphost-*
+        merge-multiple: true
+        path: ${{ github.workspace }}\XAMLTest\bin\${{ env.configuration }}\apphosts
+
     - name: Pack
-      run: dotnet pack -p:PackageVersion=${{ env.nugetVersion }} --configuration ${{ env.configuration }} --no-build
+      run: dotnet pack XAMLTest\XAMLTest.csproj -p:Version=${{ env.buildVersion }} -p:PackageVersion=${{ env.nugetVersion }} --configuration ${{ env.configuration }} --no-build
     
     - name: Upload Artifacts
-      if: ${{ github.event_name != 'pull_request' && matrix.os == 'windows-latest' }}
+      if: ${{ github.event_name != 'pull_request' }}
       uses: actions/upload-artifact@v7
       with:
         name: NuGet
         path: ${{ github.workspace }}\XAMLTest\bin\${{ env.configuration }}\XAMLTest.${{ env.nugetVersion }}*nupkg
 
     - name: NuGet login
-      if: ${{ github.event_name != 'pull_request' && matrix.os == 'windows-latest' }}
+      if: ${{ github.event_name != 'pull_request' }}
       uses: NuGet/login@v1
       id: login
       with:
         user: ${{ secrets.NUGET_USER }} 
 
     - name: Push NuGet
-      if: ${{ github.event_name != 'pull_request' && matrix.os == 'windows-latest' }}
+      if: ${{ github.event_name != 'pull_request' }}
       run: dotnet nuget push ${{ github.workspace }}\XAMLTest\bin\${{ env.configuration }}\XAMLTest.${{ env.nugetVersion }}.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --skip-duplicate
       
   automerge:
