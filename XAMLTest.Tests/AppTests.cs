@@ -227,4 +227,46 @@ public class AppTests
 
         recorder.Success();
     }
+
+    [TestMethod]
+    [DataRow("Async result")]
+    [DataRow(null)]
+    public async Task OnRemoteExecute_CanAwaitAsyncDelegateWithReturnValue(string? expected)
+    {
+        await using IApp app = await App.StartRemote(TestContext.WriteLine);
+        await app.InitializeWithDefaults(Assembly.GetExecutingAssembly().Location);
+        await using var recorder = new TestRecorder(app);
+
+        string? result = await app.RemoteExecute<Application, string?, string?>(GetResult, expected);
+
+        Assert.AreEqual(expected, result);
+        recorder.Success();
+
+        static async Task<string?> GetResult(Application application, string? value)
+        {
+            await Task.Delay(10, CancellationToken.None);
+            application.Dispatcher.VerifyAccess();
+            return value;
+        }
+    }
+
+    [TestMethod]
+    public async Task OnRemoteExecute_AsyncDelegateExceptionIsReported()
+    {
+        await using IApp app = await App.StartRemote(TestContext.WriteLine);
+        await app.InitializeWithDefaults(Assembly.GetExecutingAssembly().Location);
+        await using var recorder = new TestRecorder(app);
+
+        XamlTestException exception = await Assert.ThrowsAsync<XamlTestException>(
+            () => app.RemoteExecute<Application, string, string>(ThrowAfterAwait, "Async", " failure"));
+
+        StringAssert.Contains(exception.Message, "Async failure");
+        recorder.Success();
+
+        static async Task ThrowAfterAwait(Application _, string prefix, string suffix)
+        {
+            await Task.Delay(10, CancellationToken.None);
+            throw new InvalidOperationException(prefix + suffix);
+        }
+    }
 }
